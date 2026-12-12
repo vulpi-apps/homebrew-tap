@@ -1,0 +1,192 @@
+name: CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Formula Lint & Checksum Verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Verify 40-char Action SHA pinning
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          any_re = re.compile(r"uses:\s*([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/.+)?)@([^\s#]+)")
+          unpinned = []
+          for wf in sorted(Path(".github/workflows").glob("*.y*ml")):
+              text = wf.read_text(encoding="utf-8")
+              for action, ref in any_re.findall(text):
+                  if not re.fullmatch(r"[0-9a-f]{40}", ref):
+                      unpinned.append(f"{wf.name}: {action}@{ref}")
+          if unpinned:
+              raise SystemExit("Unpinned actions found:\n" + "\n".join(unpinned))
+          print("All workflow actions pinned to 40-char SHAs.")
+          PY
+
+      - name: Ruby syntax and formula structure check
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          formulas=(Formula/*.rb)
+          if [ "${#formulas[@]}" -eq 0 ]; then
+            echo "::error::No formula files found under Formula/"
+            exit 1
+          fi
+          for f in "${formulas[@]}"; do
+            ruby -c "$f"
+            grep -Eq '^class [A-Z][A-Za-z0-9]* < Formula' "$f" || {
+              echo "::error::$f: missing 'class ... < Formula'"
+              exit 1
+            }
+            for field in 'desc "' 'homepage "' 'version "' 'license "' 'def install' 'test do'; do
+              grep -qF "$field" "$f" || {
+                echo "::error::$f: missing required formula stanza '$field'"
+                exit 1
+              }
+            done
+          done
+          echo "Ruby syntax and formula structure OK"
+
+      - name: Verify formula tarball URLs and SHA-256 checksums
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import re
+          import urllib.request
+          from pathlib import Path
+
+          text = Path("Formula/vulpi.rb").read_text(encoding="utf-8")
+          pairs = re.findall(r'url\s+"([^"]+)"\s*\n\s*sha256\s+"([0-9a-f]{64})"', text)
+          if not pairs:
+              raise SystemExit("No url/sha256 pairs found in Formula/vulpi.rb")
+          for url, expected_sha in pairs:
+              print(f"Checking {url}")
+              req = urllib.request.Request(url, headers={"User-Agent": "vulpi-homebrew-ci"})
+              h = hashlib.sha256()
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  while chunk := resp.read(65536):
+                      h.update(chunk)
+              actual_sha = h.hexdigest()
+              if actual_sha != expected_sha:
+                  raise SystemExit(
+                      f"SHA-256 mismatch for {url}: expected {expected_sha}, got {actual_sha}"
+                  )
+              print(f"Verified SHA-256: {actual_sha}")
+          PY
+
+      - name: ShellCheck workflows
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck
+          python3 - <<'PY'
+          import subprocess
+          import tempfile
+          import yaml
+          from pathlib import Path
+
+          for wf_path in sorted(Path(".github/workflows").glob("*.y*ml")):
+              data = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
+              for job_id, job in (data.get("jobs") or {}).items():
+                  for idx, step in enumerate(job.get("steps") or []):
+                      run_cmd = step.get("run")
+                      if not run_cmd or step.get("shell") == "pwsh":
+                          continue
+                      with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as tf:
+                          tf.write("#!/usr/bin/env bash\n")
+                          tf.write(run_cmd)
+                          tmp_path = tf.name
+                      try:
+                          res = subprocess.run(
+                              ["shellcheck", "--severity=error", "--shell=bash", tmp_path],
+                              capture_output=True,
+                              text=True,
+                          )
+                          if res.returncode != 0:
+                              print(f"::error::{wf_path.name} ({job_id} step {idx}):\n{res.stdout}{res.stderr}")
+                              raise SystemExit(1)
+                      finally:
+                          Path(tmp_path).unlink(missing_ok=True)
+          print("ShellCheck passed on all workflow scripts.")
+          PY
+
+  formula-smoke:
+    name: Formula Smoke Install (ubuntu-24.04)
+    needs: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Homebrew
+        uses: Homebrew/actions/setup-homebrew@9938643fc0d849caeb9950072e7d54294e160eb2 # main
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tap and install vulpi formula
+        run: |
+          set -euo pipefail
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install vulpi-apps/tap/vulpi
+
+      - name: Run brew test and CLI smoke
+        run: |
+          set -euo pipefail
+          brew test --verbose vulpi-apps/tap/vulpi
+          vulpi info
+          vulpi --help | grep -q "doctor"
+
+      - name: Brew style check
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          brew style Formula/vulpi.rb
+
+  ci-gate:
+    name: CI Gate
+    needs:
+      - lint
+      - formula-smoke
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify CI Gate status
+        env:
+          LINT_RES: ${{ needs.lint.result }}
+          SMOKE_RES: ${{ needs.formula-smoke.result }}
+        run: |
+          echo "lint=$LINT_RES"
+          echo "formula-smoke=$SMOKE_RES"
+          for r in "$LINT_RES" "$SMOKE_RES"; do
+            case "$r" in
+              success) ;;
+              *) echo "Upstream job failed or was cancelled: $r"; exit 1 ;;
+            esac
+          done
