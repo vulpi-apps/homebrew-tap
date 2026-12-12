@@ -135,10 +135,14 @@ jobs:
           PY
 
   formula-smoke:
-    name: Formula Smoke Install (ubuntu-24.04)
+    name: Formula Smoke Install (${{ matrix.runner }})
     needs: lint
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -163,7 +167,6 @@ jobs:
           vulpi --help | grep -q "doctor"
 
       - name: Brew style check
-        continue-on-error: true
         run: |
           set -euo pipefail
           brew style Formula/vulpi.rb

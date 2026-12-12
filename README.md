@@ -13,8 +13,8 @@ brew install vulpi
 
 | Release | macOS (`arm64` / `x86_64`) | Linux (`x86_64`) | Linux (`arm64`) |
 |---------|----------------------------|------------------|-----------------|
-| `v0.13.0` | Planned (`v0.14.0+`) | Supported | Planned (`v0.14.0+`) |
-| `v0.14.0+` | Multi-OS via release dispatch | Supported | Multi-OS via release dispatch |
+| `v0.14.0+` | Supported (`darwin-arm64`, `darwin-x86_64`) | Supported | Supported (`linux-arm64`) |
+| `v0.13.0` | Not shipped | Supported | Not shipped |
 
 ## Usage
 
