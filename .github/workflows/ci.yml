@@ -153,9 +153,7 @@ jobs:
       - name: Tap and install vulpi formula
         run: |
           set -euo pipefail
-          brew untap vulpi-apps/tap 2>/dev/null || true
-          brew tap vulpi-apps/tap "$GITHUB_WORKSPACE"
-          HOMEBREW_NO_INSTALL_FROM_API=1 brew install vulpi-apps/tap/vulpi
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install vulpi-apps/tap/vulpi
 
       - name: Run brew test and CLI smoke
         run: |
