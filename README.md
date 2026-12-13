@@ -1,5 +1,8 @@
 # Vulpi Homebrew Tap
 
+[![CI](https://github.com/vulpi-apps/homebrew-tap/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vulpi-apps/homebrew-tap/actions/workflows/ci.yml)
+[![Vulpi Release](https://img.shields.io/github/v/release/vulpi-apps/vulpi?include_prereleases&style=flat&color=EA580C&label=vulpi)](https://github.com/vulpi-apps/vulpi/releases/latest)
+
 Official Homebrew tap for the [Vulpi](https://github.com/vulpi-apps/vulpi) CLI.
 
 ## Install
@@ -36,10 +39,10 @@ vulpi doctor
 
 New `vulpi` releases update `Formula/vulpi.rb` via
 [`.github/workflows/update-formula.yml`](.github/workflows/update-formula.yml)
-(`repository_dispatch` `new-release` or manual `workflow_dispatch`):
+(`repository_dispatch` `new-release`, daily `schedule`, or manual `workflow_dispatch` defaulting to `latest`):
 
 ```bash
-gh workflow run "Update formula" --repo vulpi-apps/homebrew-tap -f version=0.14.0
+gh workflow run "Update formula" --repo vulpi-apps/homebrew-tap
 ```
 
 The workflow queries the GitHub Release assets for `v<version>`, resolves SHA-256
