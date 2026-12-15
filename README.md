@@ -46,9 +46,28 @@ gh workflow run "Update formula" --repo vulpi-apps/homebrew-tap
 ```
 
 The workflow queries the GitHub Release assets for `v<version>`, resolves SHA-256
-checksums for all available macOS (`darwin-arm64`, `darwin-x86_64`) and Linux
+checksums for the macOS (`darwin-arm64`, `darwin-x86_64`) and Linux
 (`linux-x86_64`, `linux-arm64`) tarballs, regenerates `Formula/vulpi.rb`, and opens
 a release pull request from `release/<version>`.
+
+### Checksum verification
+
+Checksums are never computed from a bare download. `scripts/verify-release.sh`
+fails closed unless all of the following hold for the release being packaged:
+
+1. `SHA256SUMS` verifies against its Sigstore bundle (cosign keyless, signer is
+   the `vulpi` release workflow).
+2. Each archive matches its entry in `SHA256SUMS`.
+3. Each archive's `.sigstore.json` bundle verifies with cosign.
+4. Each archive's SLSA build provenance verifies with `gh attestation verify`.
+
+The workflow only writes the digests that passed these checks, and CI re-runs the
+same verification against the checksums committed in `Formula/vulpi.rb`. To check
+a release by hand (needs `gh` and `cosign`):
+
+```bash
+scripts/verify-release.sh v0.16.11 vulpi-cli-v0.16.11-linux-x86_64.tar.gz
+```
 
 ## Formulae
 
