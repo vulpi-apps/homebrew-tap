@@ -70,33 +70,28 @@ jobs:
           done
           echo "Ruby syntax and formula structure OK"
 
-      - name: Verify formula tarball URLs and SHA-256 checksums
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Verify formula checksums against the signed release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import hashlib
-          import re
-          import urllib.request
-          from pathlib import Path
-
-          text = Path("Formula/vulpi.rb").read_text(encoding="utf-8")
-          pairs = re.findall(r'url\s+"([^"]+)"\s*\n\s*sha256\s+"([0-9a-f]{64})"', text)
-          if not pairs:
-              raise SystemExit("No url/sha256 pairs found in Formula/vulpi.rb")
-          for url, expected_sha in pairs:
-              print(f"Checking {url}")
-              req = urllib.request.Request(url, headers={"User-Agent": "vulpi-homebrew-ci"})
-              h = hashlib.sha256()
-              with urllib.request.urlopen(req, timeout=60) as resp:
-                  while chunk := resp.read(65536):
-                      h.update(chunk)
-              actual_sha = h.hexdigest()
-              if actual_sha != expected_sha:
-                  raise SystemExit(
-                      f"SHA-256 mismatch for {url}: expected {expected_sha}, got {actual_sha}"
-                  )
-              print(f"Verified SHA-256: {actual_sha}")
-          PY
+          version="$(sed -n 's/^  version "\(.*\)"$/\1/p' Formula/vulpi.rb)"
+          [[ -n "$version" ]] || { echo "::error::version not found in Formula/vulpi.rb"; exit 1; }
+          tag="v${version}"
+          # Every url/sha256 pair in the formula must be a release archive
+          # whose digest matches the Sigstore-verified SHA256SUMS and whose
+          # Sigstore bundle and SLSA provenance verify.
+          mapfile -t names < <(grep -oE 'releases/download/[^"]+' Formula/vulpi.rb | sed 's#.*/##')
+          [[ "${#names[@]}" -gt 0 ]] || { echo "::error::no release URLs in formula"; exit 1; }
+          grep -q "releases/download/${tag}/" Formula/vulpi.rb || { echo "::error::formula URLs do not match version ${version}"; exit 1; }
+          scripts/verify-release.sh "$tag" "${names[@]}" | sort > "$RUNNER_TEMP/verified.sums"
+          grep -oE 'sha256 "[0-9a-f]{64}"' Formula/vulpi.rb | sed -E 's/sha256 "(.*)"/\1/' | sort > "$RUNNER_TEMP/formula.sha"
+          awk '{print $1}' "$RUNNER_TEMP/verified.sums" | sort > "$RUNNER_TEMP/verified.sha"
+          diff -u "$RUNNER_TEMP/verified.sha" "$RUNNER_TEMP/formula.sha"
+          echo "Formula checksums match the verified release ${tag}"
 
       - name: ShellCheck workflows
         run: |
