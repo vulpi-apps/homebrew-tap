@@ -1,28 +1,28 @@
 class Vulpi < Formula
   desc "Cross-platform desktop application framework CLI written in V"
   homepage "https://vulpi-apps.github.io/"
-  version "0.23.1"
+  version "0.24.0"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/vulpi-apps/vulpi/releases/download/v0.23.1/vulpi-cli-v0.23.1-darwin-arm64.tar.gz"
-      sha256 "86b0b255238e7f4351d465b0805849ed3d0bbca549592070a61fd6f35d7356bc"
+      url "https://github.com/vulpi-apps/vulpi/releases/download/v0.24.0/vulpi-cli-v0.24.0-darwin-arm64.tar.gz"
+      sha256 "b92c07ddd6d9d7d29747a8c9d408fc80d25e8344403919133ffc150968086a5d"
     end
     on_intel do
-      url "https://github.com/vulpi-apps/vulpi/releases/download/v0.23.1/vulpi-cli-v0.23.1-darwin-x86_64.tar.gz"
-      sha256 "e4456f42541488a0d53e74391e83a807b7b5c4928d7b92fae5900f283ee8eff0"
+      url "https://github.com/vulpi-apps/vulpi/releases/download/v0.24.0/vulpi-cli-v0.24.0-darwin-x86_64.tar.gz"
+      sha256 "7c515c3e3f09bac57be5c620c05751bd8f288eecbfb84cd67f5db5b0cfbb2424"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/vulpi-apps/vulpi/releases/download/v0.23.1/vulpi-cli-v0.23.1-linux-arm64.tar.gz"
-      sha256 "011cf3ff583c2687136758f67b58951109da0311b118ccfdd90e01ddcb1be411"
+      url "https://github.com/vulpi-apps/vulpi/releases/download/v0.24.0/vulpi-cli-v0.24.0-linux-arm64.tar.gz"
+      sha256 "06d13ffacc9405022f243afe7ba804e74e6787da3d2559c3501f879213a76b7a"
     end
     on_intel do
-      url "https://github.com/vulpi-apps/vulpi/releases/download/v0.23.1/vulpi-cli-v0.23.1-linux-x86_64.tar.gz"
-      sha256 "48fe5ea124d75ee6d57a789b1800b18f83a0e07be7f75b452475029fe2253fb5"
+      url "https://github.com/vulpi-apps/vulpi/releases/download/v0.24.0/vulpi-cli-v0.24.0-linux-x86_64.tar.gz"
+      sha256 "218cae52b2f8fed7136b43160eaf6a0fc2cf7d0748499bbb1b222f1d5befeebb"
     end
   end
 
